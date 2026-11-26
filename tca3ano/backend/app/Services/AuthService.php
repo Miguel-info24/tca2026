@@ -5,7 +5,8 @@ namespace App\Services;
 use App\Models\Role;
 use App\Models\User;
 use App\Repositories\AuthRepository;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthService
 {
@@ -25,13 +26,30 @@ class AuthService
         ]);
     }
 
-    public function login(array $credentials): bool
+    public function login(array $credentials): ?array
     {
-        return Auth::guard('web')->attempt($credentials);
+        $user = $this->authRepository->findByEmail(
+            $credentials['email']
+        );
+
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
+            return null;
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return [
+            'user' => $user->load('role'),
+            'token' => $token,
+        ];
     }
 
-    public function logout(): void
+    public function logout(User $user): void
     {
-        Auth::guard('web')->logout();
+        $token = $user->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
     }
 }

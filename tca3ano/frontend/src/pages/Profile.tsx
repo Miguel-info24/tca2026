@@ -1,10 +1,14 @@
 import { useAuth } from "../contexts/AuthContext";
+import { Link } from "react-router-dom";
 
 function Profile() {
   const { user } = useAuth();
 
   return (
     <div>
+      <Link to="/">
+        <button type="button">← Voltar</button>
+      </Link>
       <h1>Perfil</h1>
 
       <p>Nome: {user?.name}</p>

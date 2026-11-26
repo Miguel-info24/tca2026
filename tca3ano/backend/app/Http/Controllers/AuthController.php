@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use App\Models\User;
 
 class AuthController extends Controller
 {
@@ -28,7 +27,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Cadastro realizado com sucesso!',
-            'user' => $user->load('role'),
+            'user' => $user,
         ], 201);
     }
 
@@ -39,30 +38,24 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (!$this->authService->login($credentials)) {
+        $result = $this->authService->login($credentials);
+
+        if (!$result) {
             return response()->json([
                 'message' => 'Email ou senha incorretos.',
             ], 401);
         }
 
-        $request->session()->regenerate();
-
-        $userId = Auth::guard('web')->id();
-
-        $user = User::with('role')->findOrFail($userId);
-
         return response()->json([
             'message' => 'Login realizado com sucesso!',
-            'user' => $user->load('role'),
+            'user' => $result['user'],
+            'token' => $result['token'],
         ]);
     }
 
     public function logout(Request $request): JsonResponse
     {
-        $this->authService->logout();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->authService->logout($request->user());
 
         return response()->json([
             'message' => 'Logout realizado com sucesso!',

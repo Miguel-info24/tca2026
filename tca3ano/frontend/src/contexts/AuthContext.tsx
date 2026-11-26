@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { api, initializeCsrf } from "../services/api";
+import { api } from "../services/api";
 
 interface Role {
   id: number;
@@ -44,20 +44,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Verifica se já existe uma sessão autenticada
+  // Verifica se existe um token salvo
   useEffect(() => {
     let active = true;
 
     async function loadUser() {
-      try {
-        await initializeCsrf();
+      const token = localStorage.getItem("auth_token");
 
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
         const response = await api.get("/user");
 
         if (active) {
           setUser(response.data.user);
         }
       } catch {
+        localStorage.removeItem("auth_token");
+
         if (active) {
           setUser(null);
         }
@@ -77,20 +84,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Login
   async function login(email: string, password: string) {
-    await initializeCsrf();
-
     const response = await api.post("/login", {
       email,
       password,
     });
+
+    localStorage.setItem("auth_token", response.data.token);
 
     setUser(response.data.user);
   }
 
   // Cadastro
   async function register(data: RegisterData) {
-    await initializeCsrf();
-
     await api.post("/register", data);
   }
 
@@ -99,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post("/logout");
     } finally {
+      localStorage.removeItem("auth_token");
       setUser(null);
     }
   }
@@ -118,7 +124,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Hook para acessar a autenticação
 export function useAuth() {
   const context = useContext(AuthContext);
 
